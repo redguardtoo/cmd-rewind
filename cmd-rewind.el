@@ -3,7 +3,7 @@
 ;; Copyright (C) 2026 Chen Bin
 
 ;; Author: Chen Bin <chb_sh@hotmail.com>
-;; Package-Version: 1.0.1
+;; Package-Version: 1.0.2
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, tools
 ;; URL: http://github.com/redguardtoo/cmd-rewind
@@ -183,13 +183,13 @@
                      (minibuffer-contents-no-properties)))
     (setq cmd-rewind-last-session
           (plist-put cmd-rewind-last-session
-                     :completing-read-input-captured
+                     :completing-read-input-captured-p
                      t))))
 
 (defun cmd-rewind-capture-input-before-exit-minibuffer (session)
   "Capture minibuffer input on exit and save it into SESSION."
   (when (and (not cmd-rewind-completing-read-replaying-p)
-             (not (plist-get session :completing-read-input-captured))
+             (not (plist-get session :completing-read-input-captured-p))
              (cmd-rewind-current-session-p session))
     ;; Fallback if `cmd-rewind-capture-input-before-command' failed
     (setq session
@@ -296,7 +296,7 @@ ORIG is the original function and ARGS are its arguments."
                                  default-directory)
                   :prefix current-prefix-arg
                   :completing-read-input (or (nth 4 args) "")
-                  :completing-read-input-captured nil))
+                  :completing-read-input-captured-p nil))
       (setq rlt (cmd-rewind-read orig
                                  args
                                  cmd-rewind-last-session))))
