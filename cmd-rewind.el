@@ -158,7 +158,7 @@
   "Dynamically bound session being replayed, or nil.")
 
 (defvar cmd-rewind-completing-read-replaying-p nil
-  "Non-nil while the saved `completing-read' call is being replayed.")
+  "Non-nil while replaying or after replaying the saved `completing-read' call.")
 
 (defvar cmd-rewind-command-start-directory nil
   "Directory before the current interactive command started.")
@@ -252,9 +252,15 @@ ORIG is the original function and ARGS are its arguments."
         (message "Ignoring command: %S" command))
       (setq rlt (apply orig args)))
 
-     ;; Replay a named command, but `completing-read' not called, yet
+     ;; Replay the saved call once per resumed command invocation.  During
+     ;; resume `current-minibuffer-command' is `cmd-rewind-resume', which is
+     ;; itself excluded, so check the saved target command instead.
      ((and cmd-rewind-replay-session
-           (not cmd-rewind-completing-read-replaying-p))
+           (not cmd-rewind-completing-read-replaying-p)
+           (not (cmd-rewind-excluded-command-p
+                 (plist-get cmd-rewind-replay-session :command)))
+           (or (not (cmd-rewind-excluded-command-p command))
+               (eq command 'cmd-rewind-resume)))
       (setq session cmd-rewind-replay-session)
       (setq saved-completing-read-args
             (copy-sequence
@@ -273,20 +279,21 @@ ORIG is the original function and ARGS are its arguments."
         (message "Replaying saved arguments: %S"
                  saved-completing-read-args))
 
-      ;; Track success separately; dynamically bind the replaying flag so
-      ;; it is restored even if the completion call exits with an error.
-      (let ((cmd-rewind-completing-read-replaying-p t))
-        (setq rlt (cmd-rewind-read orig saved-completing-read-args session))))
+      ;; Mark the saved call as consumed for the rest of this command
+      ;; invocation, so later or nested calls run normally.
+      (setq cmd-rewind-completing-read-replaying-p t)
+      (setq rlt (cmd-rewind-read orig saved-completing-read-args session)))
 
-     ;; Do not record nested calls during replay, or commands explicitly
-     ;; excluded by configuration.
-     ((or (and cmd-rewind-replay-session
-               cmd-rewind-completing-read-replaying-p) ; in `completing-read'
-          ;; Please note `cmd-rewind-resume' is excluded too.
-          ;; Its logic is different from other excluded commands, see the code
-          ;; from beginning of this function!
-          ;; Calling `cmd-rewind-excluded-command-p' at the end this statement
-          (cmd-rewind-excluded-command-p command))
+     ;; Excluded commands are never recorded or replayed.
+     ((cmd-rewind-excluded-command-p command)
+      (when cmd-rewind-debug
+        (message "Ignoring excluded command: %S" command))
+      (setq rlt (apply orig args)))
+
+     ;; Do not record nested calls during replay, or later calls after the
+     ;; saved call has been replayed.
+     ((and cmd-rewind-replay-session
+           cmd-rewind-completing-read-replaying-p)
       (when cmd-rewind-debug
         (message "Not recording command: %S" command))
       (setq rlt (apply orig args)))

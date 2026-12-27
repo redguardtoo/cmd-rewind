@@ -13,7 +13,7 @@ If you use Vertico (e.g., together with Consult), use =vertico-repeat=.
 - Resume the last recorded session by re-running the original command
 - Restore the saved completion arguments and the input entered before leaving the minibuffer
 - Update the saved input when you edit it during resume
-- Configure command exclusions using regular expressions
+- Exclude commands from recording and replay using regular expressions
 * Installation
 Place =cmd-rewind.el= under [[https://www.emacswiki.org/emacs/LoadPath][Load Path]].
 * Setup
@@ -41,7 +41,10 @@ Customize =cmd-rewind-excluded-commands= to exclude commands by name using regul
 #+END_SRC
 ** Limitations
 - Rewind records calls to the built-in =completing-read=; commands using other input APIs are not necessarily supported.
-- Each command must call `completing-read` only once. Add commands that call it multiple times to `cmd-rewind-excluded-commands`.- The saved completion arguments and collection are reused. If the underlying data changes, the saved collection may no longer reflect the current state.
+- Each command must call =completing-read= only once. Add commands that call it multiple times to =cmd-rewind-excluded-commands=.
+- The saved session is replayed at most once per =cmd-rewind-resume=; later =completing-read= calls in the same command run normally.
+- The saved completion arguments and collection are reused. If the underlying data changes, the saved collection may no longer reflect the current state.
+- Excluded commands are neither recorded nor replayed.
 - Commands that do not call =completing-read= during replay cannot be resumed by this mechanism.
 ** For Command Developers
 When =cmd-rewind-replay-session= is non-nil, Rewind is replaying a previously recorded session.

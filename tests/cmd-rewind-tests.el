@@ -36,6 +36,12 @@
   (interactive)
   (completing-read "Choose: " '("apple" "banana" "cherry") nil t))
 
+(defun cmd-rewind-test-two-calls-command ()
+  "Test command that calls `completing-read' twice."
+  (interactive)
+  (completing-read "First: " '("alpha" "beta"))
+  (completing-read "Second: " '("gamma" "delta")))
+
 (ert-deftest cmd-rewind-test-record-initial-input ()
   (let ((cmd-rewind-last-session nil)
         (cmd-rewind-excluded-commands nil)
@@ -75,7 +81,8 @@
 
 (ert-deftest cmd-rewind-test-resume-captures-edited-input ()
   (let ((cmd-rewind-last-session nil)
-        (cmd-rewind-excluded-commands '("^execute-extended-command$"))
+        (cmd-rewind-excluded-commands '("^execute-extended-command$"
+                                        "^cmd-rewind-resume$"))
         (cmd-rewind-command-start-directory nil))
     (unwind-protect
         (progn
@@ -94,6 +101,86 @@
                    (plist-get cmd-rewind-last-session :completing-read-input)
                    "cherry")))
       (cmd-rewind-mode -1))))
+
+(ert-deftest cmd-rewind-test-resume-replays-while-resume-command-excluded ()
+  (let* ((saved-args '("Saved: " ("one" "two") nil nil "one"))
+         (session (list :command 'cmd-rewind-test-command
+                        :completing-read-args saved-args
+                        :directory default-directory
+                        :prefix nil
+                        :completing-read-input "one"))
+         (cmd-rewind-last-session session)
+         (cmd-rewind-excluded-commands '("^cmd-rewind-resume$"))
+         (cmd-rewind-replay-session session)
+         (cmd-rewind-completing-read-replaying-p nil)
+         (current-minibuffer-command 'cmd-rewind-resume)
+         (called-args nil))
+    (cmd-rewind-around-completing-read
+     (lambda (&rest args)
+       (setq called-args args)
+       "selected")
+     "Choose: " '("apple" "banana" "cherry") nil nil nil)
+
+    (should (equal called-args saved-args))
+    (should cmd-rewind-completing-read-replaying-p)))
+
+(ert-deftest cmd-rewind-test-replay-only-once ()
+  (let* ((session (list :command 'cmd-rewind-test-two-calls-command
+                        :completing-read-args
+                        '("Saved: " ("one" "two") nil t "one")
+                        :directory default-directory
+                        :prefix nil
+                        :completing-read-input "one"))
+         (cmd-rewind-last-session session)
+         (cmd-rewind-excluded-commands nil)
+         (cmd-rewind-replay-session session)
+         (cmd-rewind-completing-read-replaying-p nil)
+         (current-minibuffer-command 'cmd-rewind-test-two-calls-command)
+         (calls nil)
+         (orig (lambda (&rest args)
+                 (push args calls)
+                 "selected")))
+    ;; First call replays the saved arguments.
+    (cmd-rewind-around-completing-read
+     orig "First: " '("alpha" "beta") nil t "alpha")
+    (should (equal (car calls)
+                   '("Saved: " ("one" "two") nil t "one")))
+    (should cmd-rewind-completing-read-replaying-p)
+
+    ;; Second call runs normally instead of replaying the saved call again.
+    (cmd-rewind-around-completing-read
+     orig "Second: " '("gamma" "delta") nil t nil)
+    (should (equal (car calls)
+                   '("Second: " ("gamma" "delta") nil t nil)))
+    (should (eq (plist-get cmd-rewind-last-session :command)
+                'cmd-rewind-test-two-calls-command))))
+
+(ert-deftest cmd-rewind-test-excluded-command-not-replayed ()
+  (let* ((session (list :command 'cmd-rewind-test-command
+                        :completing-read-args
+                        '("Saved: " ("one" "two") nil nil "one")
+                        :directory default-directory
+                        :prefix nil
+                        :completing-read-input "one"))
+         (cmd-rewind-last-session session)
+         (cmd-rewind-excluded-commands '("^cmd-rewind-test-command$"))
+         (cmd-rewind-replay-session session)
+         (cmd-rewind-completing-read-replaying-p nil)
+         (current-minibuffer-command 'cmd-rewind-test-command)
+         (called-args nil))
+    (cmd-rewind-around-completing-read
+     (lambda (&rest args)
+       (setq called-args args)
+       "banana")
+     "Choose: " '("apple" "banana" "cherry") nil nil "ban")
+
+    ;; An excluded command runs normally instead of using saved arguments.
+    (should (equal called-args
+                   '("Choose: " ("apple" "banana" "cherry") nil nil "ban")))
+    ;; Nothing was recorded or replayed.
+    (should (eq cmd-rewind-last-session session))
+    (should (equal (plist-get cmd-rewind-last-session :completing-read-input)
+                   "one"))))
 
 (ert-run-tests-batch-and-exit)
 ;;; cmd-rewind-tests.el ends here
