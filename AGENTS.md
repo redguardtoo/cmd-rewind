@@ -22,7 +22,7 @@ Read this file before changing the project.
 - Replay the saved `completing-read` arguments and collection; do not assume a front-end-specific completion API.
 - `:completing-read-input` must represent the minibuffer state **before** the command that exits the minibuffer runs (before pressing RET, completing, or selecting a candidate). This is what lets `cmd-rewind-resume` restore the pre-exit state and all candidate choices.
 - `minibuffer-exit-hook` is only a fallback when pre-command capture did not run; do not overwrite an existing pre-command capture.
-- Do not record input during replay; keep the `cmd-rewind-completing-read-replaying-p` guards in the capture hooks.
+- During replay, do not record a new session, but still capture edited input and update the replayed session's `:completing-read-input`. Keep `cmd-rewind-completing-read-replaying-p` guards in `cmd-rewind-around-completing-read` to prevent recursive replay/recording.
 - Anonymous interactive functions are not recorded or replayed.
 - Keep changes minimal and update `README.org` when user-visible behavior changes.
 

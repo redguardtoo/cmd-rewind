@@ -73,5 +73,27 @@
                    '("apple" "banana" "cherry"))))
       (cmd-rewind-mode -1))))
 
+(ert-deftest cmd-rewind-test-resume-captures-edited-input ()
+  (let ((cmd-rewind-last-session nil)
+        (cmd-rewind-excluded-commands '("^execute-extended-command$"))
+        (cmd-rewind-command-start-directory nil))
+    (unwind-protect
+        (progn
+          (cmd-rewind-mode 1)
+          (execute-kbd-macro
+           (kbd "M-x cmd-rewind-test-command RET banana RET"))
+          (should (equal
+                   (plist-get cmd-rewind-last-session :completing-read-input)
+                   "banana"))
+          ;; Replay the session, replace the restored input, and exit.
+          (execute-kbd-macro
+           (kbd "M-x cmd-rewind-resume RET C-a C-k cherry RET"))
+          (should (eq (plist-get cmd-rewind-last-session :command)
+                      'cmd-rewind-test-command))
+          (should (equal
+                   (plist-get cmd-rewind-last-session :completing-read-input)
+                   "cherry")))
+      (cmd-rewind-mode -1))))
+
 (ert-run-tests-batch-and-exit)
 ;;; cmd-rewind-tests.el ends here

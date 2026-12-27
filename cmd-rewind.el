@@ -175,7 +175,6 @@
 (defun cmd-rewind-capture-input-before-command (session)
   "Capture minibuffer input before each command and save it into SESSION."
   (when (and (minibufferp)
-             (not cmd-rewind-completing-read-replaying-p)
              (cmd-rewind-current-session-p session))
     ;; Capture before the command runs so the saved input is the state
     ;; before completion/selection commands (e.g. pressing RET) change it.
@@ -190,8 +189,7 @@
 
 (defun cmd-rewind-capture-input-before-exit-minibuffer (session)
   "Capture minibuffer input on exit and save it into SESSION."
-  (when (and (not cmd-rewind-completing-read-replaying-p)
-             (not (plist-get session :completing-read-input-captured-p))
+  (when (and (not (plist-get session :completing-read-input-captured-p))
              (cmd-rewind-current-session-p session))
     ;; Fallback if `cmd-rewind-capture-input-before-command' did not run.
     ;; Otherwise keep the pre-exit state so replaying restores the input
@@ -218,12 +216,11 @@
             nil t))
 
 (defun cmd-rewind-read (orig args session)
-  "Call ORIG with ARGS while capturing minibuffer input in SESSION."
-  (if cmd-rewind-completing-read-replaying-p
-      (apply orig args)
-    (minibuffer-with-setup-hook
-        (apply-partially #'cmd-rewind-setup-minibuffer session)
-      (apply orig args))))
+  "Call ORIG with ARGS while capturing minibuffer input in SESSION.
+Capture also runs during replay so edited input updates SESSION."
+  (minibuffer-with-setup-hook
+      (apply-partially #'cmd-rewind-setup-minibuffer session)
+    (apply orig args)))
 
 (defun cmd-rewind-excluded-command-p (command)
   "Return non-nil if named COMMAND matches an excluded command pattern."

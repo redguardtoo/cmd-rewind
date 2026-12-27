@@ -12,6 +12,7 @@ If you use Vertico (e.g., together with Consult), use =vertico-repeat=.
 - Record the arguments and minibuffer input of interactive =completing-read= calls
 - Resume the last recorded session by re-running the original command
 - Restore the saved completion arguments and the input entered before leaving the minibuffer
+- Update the saved input when you edit it during resume
 - Configure command exclusions using regular expressions
 * Installation
 Place =cmd-rewind.el= under [[https://www.emacswiki.org/emacs/LoadPath][Load Path]].
@@ -90,4 +91,3 @@ Report bugs at [[https://github.com/redguardtoo/cmd-rewind]].
 This program is free software: you can redistribute it and/or modify it under the terms of the [[file:LICENSE][GNU General Public License]] as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [[file:LICENSE][GNU General Public License]] for more details.
-     
