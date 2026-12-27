@@ -102,6 +102,34 @@
                    "cherry")))
       (cmd-rewind-mode -1))))
 
+(ert-deftest cmd-rewind-test-capture-input-reuses-unchanged-tick ()
+  (let* ((session (list :command 'cmd-rewind-test-command
+                        :completing-read-input "old"
+                        :completing-read-input-captured-p t))
+         (cmd-rewind-last-session session)
+         (capture-count 0))
+    (cl-letf (((symbol-function 'minibufferp)
+               (lambda (&optional _buffer) t))
+              ((symbol-function 'minibuffer-contents-no-properties)
+               (lambda (&rest _args)
+                 (setq capture-count (1+ capture-count))
+                 "captured")))
+      (with-temp-buffer
+        (setq-local cmd-rewind--last-input-tick nil)
+        (cmd-rewind-capture-input-before-command session)
+        (should (= capture-count 1))
+        (should (equal (plist-get session :completing-read-input)
+                       "captured"))
+
+        ;; The minibuffer text did not change, so do not copy it again.
+        (cmd-rewind-capture-input-before-command session)
+        (should (= capture-count 1))
+
+        ;; A text change must be captured.
+        (insert "x")
+        (cmd-rewind-capture-input-before-command session)
+        (should (= capture-count 2))))))
+
 (ert-deftest cmd-rewind-test-resume-replays-while-resume-command-excluded ()
   (let* ((saved-args '("Saved: " ("one" "two") nil nil "one"))
          (session (list :command 'cmd-rewind-test-command
@@ -181,6 +209,56 @@
     (should (eq cmd-rewind-last-session session))
     (should (equal (plist-get cmd-rewind-last-session :completing-read-input)
                    "one"))))
+
+(ert-deftest cmd-rewind-test-excluded-command-cache-invalidates ()
+  (let ((cmd-rewind-excluded-commands '("^foo$"))
+        (cmd-rewind--excluded-command-cache (make-hash-table :test 'eq))
+        (cmd-rewind--excluded-commands-snapshot nil))
+    (should (cmd-rewind-excluded-command-p 'foo))
+    (should-not (cmd-rewind-excluded-command-p 'bar))
+
+    (setq cmd-rewind-excluded-commands '("^bar$"))
+    (should-not (cmd-rewind-excluded-command-p 'foo))
+    (should (cmd-rewind-excluded-command-p 'bar))))
+
+(ert-deftest cmd-rewind-test-default-session-name-truncates-input ()
+  (let ((session (list :command 'cmd-rewind-test-command
+                       :completing-read-input (make-string 100 ?a))))
+    (should (equal (cmd-rewind-default-session-name session)
+                   (concat "cmd-rewind-test-command-"
+                           (make-string 60 ?a))))))
+
+(ert-deftest cmd-rewind-test-save-delays-serialization-until-confirmed ()
+  (let* ((tmpdir (make-temp-file "cmd-rewind-save-" t))
+         (session (list :command 'cmd-rewind-test-command
+                        :completing-read-args
+                        '("Choose: " ("apple" "banana" "cherry") nil nil "one")
+                        :directory default-directory
+                        :prefix nil
+                        :completing-read-input "one"))
+         (cmd-rewind-last-session session)
+         (cmd-rewind-session-directory tmpdir)
+         (confirmed nil)
+         (serialized nil))
+    (unwind-protect
+        (progn
+          (with-temp-file (expand-file-name "test-session.sexp" tmpdir)
+            (insert "(old)\n"))
+          (let ((native-comp-enable-subr-trampolines nil))
+            (cl-letf (((symbol-function 'read-string)
+                       (lambda (&rest _args) "test-session"))
+                      ((symbol-function 'yes-or-no-p)
+                       (lambda (&rest _args)
+                         (setq confirmed t)
+                         nil))
+                      ((symbol-function 'cmd-rewind-serialize-session)
+                       (lambda (_session)
+                         (setq serialized t)
+                         "serialized")))
+              (should-error (cmd-rewind-save-session) :type 'user-error)
+              (should confirmed)
+              (should-not serialized))))
+      (delete-directory tmpdir t))))
 
 (ert-deftest cmd-rewind-test-load-rejects-invalid-session ()
   (let* ((file (make-temp-file "cmd-rewind-invalid-" nil ".sexp"))

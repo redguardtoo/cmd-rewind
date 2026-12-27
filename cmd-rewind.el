@@ -163,6 +163,15 @@
 (defvar cmd-rewind-command-start-directory nil
   "Directory before the current interactive command started.")
 
+(defvar-local cmd-rewind--last-input-tick nil
+  "Buffer modification tick of the last captured minibuffer input.")
+
+(defvar cmd-rewind--excluded-command-cache (make-hash-table :test 'eq)
+  "Cache of command symbols to exclusion results.")
+
+(defvar cmd-rewind--excluded-commands-snapshot nil
+  "Snapshot of `cmd-rewind-excluded-commands' used by the cache.")
+
 (defun cmd-rewind-current-session-p (session)
   "Return non-nil if SESSION is the current recorded session."
   (eq session cmd-rewind-last-session))
@@ -176,16 +185,21 @@
   "Capture minibuffer input before each command and save it into SESSION."
   (when (and (minibufferp)
              (cmd-rewind-current-session-p session))
-    ;; Capture before the command runs so the saved input is the state
-    ;; before completion/selection commands (e.g. pressing RET) change it.
-    (setq cmd-rewind-last-session
-          (plist-put cmd-rewind-last-session
-                     :completing-read-input
-                     (minibuffer-contents-no-properties)))
-    (setq cmd-rewind-last-session
-          (plist-put cmd-rewind-last-session
-                     :completing-read-input-captured-p
-                     t))))
+    (let ((tick (buffer-chars-modified-tick)))
+      ;; Capture before the command runs so the saved input is the state
+      ;; before completion/selection commands (e.g. pressing RET) change it.
+      ;; Commands that do not modify the minibuffer can reuse the last capture.
+      (unless (and (plist-get session :completing-read-input-captured-p)
+                   (eq tick cmd-rewind--last-input-tick))
+        (setq cmd-rewind-last-session
+              (plist-put cmd-rewind-last-session
+                         :completing-read-input
+                         (minibuffer-contents-no-properties)))
+        (setq cmd-rewind-last-session
+              (plist-put cmd-rewind-last-session
+                         :completing-read-input-captured-p
+                         t))
+        (setq cmd-rewind--last-input-tick tick)))))
 
 (defun cmd-rewind-capture-input-before-exit-minibuffer (session)
   "Capture minibuffer input on exit and save it into SESSION."
@@ -206,6 +220,7 @@
 
 (defun cmd-rewind-setup-minibuffer (session)
   "Set up hooks to capture minibuffer input for SESSION."
+  (setq-local cmd-rewind--last-input-tick nil)
   (add-hook 'pre-command-hook
             (apply-partially
              #'cmd-rewind-capture-input-before-command session)
@@ -225,11 +240,26 @@ Capture also runs during replay so edited input updates SESSION."
 (defun cmd-rewind-excluded-command-p (command)
   "Return non-nil if named COMMAND matches an excluded command pattern."
   (and (symbolp command)
-       (let ((case-fold-search nil)
-             (name (symbol-name command)))
-         (cl-some (lambda (pattern)
-                    (string-match-p pattern name))
-                  cmd-rewind-excluded-commands))))
+       (progn
+         (unless (equal cmd-rewind-excluded-commands
+                        cmd-rewind--excluded-commands-snapshot)
+           (clrhash cmd-rewind--excluded-command-cache)
+           (setq cmd-rewind--excluded-commands-snapshot
+                 (copy-sequence cmd-rewind-excluded-commands)))
+         (let ((cached (gethash command
+                                cmd-rewind--excluded-command-cache
+                                :missing)))
+           (if (not (eq cached :missing))
+               cached
+             (let ((excluded
+                    (let ((case-fold-search nil)
+                          (name (symbol-name command)))
+                      (cl-some (lambda (pattern)
+                                 (string-match-p pattern name))
+                               cmd-rewind-excluded-commands))))
+               (puthash command excluded
+                        cmd-rewind--excluded-command-cache)
+               excluded))))))
 
 (defun cmd-rewind-around-completing-read (orig &rest args)
   "Record `completing-read' or replay a saved session.
@@ -259,8 +289,8 @@ ORIG is the original function and ARGS are its arguments."
            (not cmd-rewind-completing-read-replaying-p)
            (not (cmd-rewind-excluded-command-p
                  (plist-get cmd-rewind-replay-session :command)))
-           (or (not (cmd-rewind-excluded-command-p command))
-               (eq command 'cmd-rewind-resume)))
+           (or (eq command 'cmd-rewind-resume)
+               (not (cmd-rewind-excluded-command-p command))))
       (setq session cmd-rewind-replay-session)
       (setq saved-completing-read-args
             (copy-sequence
@@ -402,7 +432,9 @@ ORIG is the original function and ARGS are its arguments."
              (if (symbolp command)
                  (symbol-name command)
                "session"))
-           (or (plist-get session :completing-read-input) ""))))
+           (truncate-string-to-width
+            (or (plist-get session :completing-read-input) "")
+            60))))
 
 (defun cmd-rewind-read-session-file (file)
   "Read a session plist from FILE."
@@ -453,12 +485,7 @@ ORIG is the original function and ARGS are its arguments."
          (name (cmd-rewind-sanitize-session-name
                 (if (string-empty-p input-name) default-name input-name)))
          (directory (expand-file-name cmd-rewind-session-directory))
-         (file (expand-file-name (concat name ".sexp") directory))
-         (serialized (condition-case err
-                         (cmd-rewind-serialize-session session)
-                       (error
-                        (user-error "Cannot serialize session: %s"
-                                    (error-message-string err))))))
+         (file (expand-file-name (concat name ".sexp") directory)))
 
     ;; make sure directory exist
     (make-directory directory t)
@@ -474,9 +501,15 @@ ORIG is the original function and ARGS are its arguments."
                (not (file-writable-p file)))
       (user-error "File is not writable: %s" file))
 
-    (with-temp-file file
-      (insert ";; cmd-rewind session plist\n")
-      (insert serialized "\n"))
+    (let ((serialized
+           (condition-case err
+               (cmd-rewind-serialize-session session)
+             (error
+              (user-error "Cannot serialize session: %s"
+                          (error-message-string err))))))
+      (with-temp-file file
+        (insert ";; cmd-rewind session plist\n")
+        (insert serialized "\n")))
 
     (message "cmd-rewind session saved: %s" file)))
 
