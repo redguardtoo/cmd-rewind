@@ -545,8 +545,8 @@ Optional FILE specifies the file to load."
                t
                nil
                (lambda (candidate)
-                 (or (file-directory-p candidate)
-                     (string-suffix-p ".sexp" candidate))))))
+                 (and (file-regular-p candidate)
+                      (string-suffix-p ".sexp" candidate))))))
          (session-file (expand-file-name session-file)))
 
     (unless (file-regular-p session-file)

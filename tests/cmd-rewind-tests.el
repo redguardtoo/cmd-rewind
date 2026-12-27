@@ -318,6 +318,37 @@
           (should (equal cmd-rewind-last-session session)))
       (delete-file file))))
 
+(ert-deftest cmd-rewind-test-load-prompt-rejects-directories ()
+  (let* ((tmpdir (make-temp-file "cmd-rewind-prompt-" t))
+         (session-file (expand-file-name "session.sexp" tmpdir))
+         (other-file (expand-file-name "session.txt" tmpdir))
+         (session (list :command 'cmd-rewind-test-command
+                        :completing-read-args
+                        '("Choose: " ("apple" "banana" "cherry") nil nil "one")
+                        :directory default-directory
+                        :prefix nil
+                        :completing-read-input "one"))
+         (captured-predicate nil))
+    (unwind-protect
+        (progn
+          (with-temp-file session-file
+            (insert (prin1-to-string session) "\n"))
+          (with-temp-file other-file
+            (insert "not a session\n"))
+          (let ((cmd-rewind-session-directory tmpdir)
+                (cmd-rewind-last-session nil))
+            (cl-letf (((symbol-function 'read-file-name)
+                       (lambda (_prompt _directory _default _mustmatch
+                                        _initial predicate)
+                         (setq captured-predicate predicate)
+                         session-file)))
+              (should (equal (cmd-rewind-load-session) session))
+              (should captured-predicate)
+              (should-not (funcall captured-predicate tmpdir))
+              (should-not (funcall captured-predicate other-file))
+              (should (funcall captured-predicate session-file)))))
+      (delete-directory tmpdir t))))
+
 (ert-deftest cmd-rewind-test-resume-falls-back-to-current-directory ()
   (let* ((tmpdir (make-temp-file "cmd-rewind-" t))
          (missing-directory (expand-file-name "missing" tmpdir))
