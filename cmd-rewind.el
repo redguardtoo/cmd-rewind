@@ -167,8 +167,8 @@
   "Return non-nil if SESSION is the current recorded session."
   (eq session cmd-rewind-last-session))
 
-(defun cmd-rewind-capture-command-start ()
-  "Capture the command and directory before a command start."
+(defun cmd-rewind-capture-command-directory ()
+  "Capture `default-directory' before an interactive command."
   (unless (minibufferp)
     (setq cmd-rewind-command-start-directory default-directory)))
 
@@ -220,7 +220,8 @@
 (defun cmd-rewind-excluded-command-p (command)
   "Return non-nil if named COMMAND matches an excluded command pattern."
   (and (symbolp command)
-       (let ((name (symbol-name command)))
+       (let ((case-fold-search nil)
+             (name (symbol-name command)))
          (cl-some (lambda (pattern)
                     (string-match-p pattern name))
                   cmd-rewind-excluded-commands))))
@@ -339,10 +340,10 @@ ORIG is the original function and ARGS are its arguments."
   (cond
    (cmd-rewind-mode
     (advice-add 'completing-read :around #'cmd-rewind-around-completing-read)
-    (add-hook 'pre-command-hook #'cmd-rewind-capture-command-start))
+    (add-hook 'pre-command-hook #'cmd-rewind-capture-command-directory))
    (t
     (advice-remove 'completing-read #'cmd-rewind-around-completing-read)
-    (remove-hook 'pre-command-hook #'cmd-rewind-capture-command-start))))
+    (remove-hook 'pre-command-hook #'cmd-rewind-capture-command-directory))))
 
 (defun cmd-rewind-sanitize-session-name (name)
   "Convert NAME into a safe filename component."
