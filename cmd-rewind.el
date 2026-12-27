@@ -246,20 +246,22 @@ Capture also runs during replay so edited input updates SESSION."
            (clrhash cmd-rewind--excluded-command-cache)
            (setq cmd-rewind--excluded-commands-snapshot
                  (copy-sequence cmd-rewind-excluded-commands)))
-         (let ((cached (gethash command
-                                cmd-rewind--excluded-command-cache
-                                :missing)))
-           (if (not (eq cached :missing))
-               cached
-             (let ((excluded
-                    (let ((case-fold-search nil)
-                          (name (symbol-name command)))
-                      (cl-some (lambda (pattern)
-                                 (string-match-p pattern name))
-                               cmd-rewind-excluded-commands))))
-               (puthash command excluded
-                        cmd-rewind--excluded-command-cache)
-               excluded))))))
+          (let ((cached (gethash command
+                                 cmd-rewind--excluded-command-cache
+                                 :missing)))
+            (cond
+             ((not (eq cached :missing))
+              cached)
+             (t
+              (let ((excluded
+                     (let ((case-fold-search nil)
+                           (name (symbol-name command)))
+                       (cl-some (lambda (pattern)
+                                  (string-match-p pattern name))
+                                cmd-rewind-excluded-commands))))
+                (puthash command excluded
+                         cmd-rewind--excluded-command-cache)
+                excluded)))))))
 
 (defun cmd-rewind-around-completing-read (orig &rest args)
   "Record `completing-read' or replay a saved session.
@@ -385,9 +387,11 @@ ORIG is the original function and ARGS are its arguments."
     (let* ((command (plist-get session :command))
            (saved-directory (plist-get session :directory))
            (default-directory
-            (if (file-directory-p saved-directory)
-                saved-directory
-              default-directory)))
+            (cond
+             ((file-directory-p saved-directory)
+              saved-directory)
+             (t
+              default-directory))))
       (unless (and (symbolp command) (commandp command))
         (user-error "Saved command is not a named interactive command: %S"
                     command))
@@ -419,9 +423,11 @@ ORIG is the original function and ARGS are its arguments."
                "[^[:alnum:]_-]+" "-" name)))
     (setq name (replace-regexp-in-string "\\`[-_]+" "" name))
     (setq name (replace-regexp-in-string "[-_]+\\'" "" name))
-    (if (string-empty-p name)
-        "session"
-      name)))
+    (cond
+     ((string-empty-p name)
+      "session")
+     (t
+      name))))
 
 
 (defun cmd-rewind-default-session-name (session)
@@ -429,9 +435,11 @@ ORIG is the original function and ARGS are its arguments."
   (cmd-rewind-sanitize-session-name
    (format "%s-%s"
            (let ((command (plist-get session :command)))
-             (if (symbolp command)
-                 (symbol-name command)
-               "session"))
+             (cond
+              ((symbolp command)
+               (symbol-name command))
+              (t
+               "session")))
            (truncate-string-to-width
             (or (plist-get session :completing-read-input) "")
             60))))
@@ -483,7 +491,11 @@ ORIG is the original function and ARGS are its arguments."
                       (format "Save session as (default %s): " default-name)
                       nil nil default-name))
          (name (cmd-rewind-sanitize-session-name
-                (if (string-empty-p input-name) default-name input-name)))
+                (cond
+                 ((string-empty-p input-name)
+                  default-name)
+                 (t
+                  input-name))))
          (directory (expand-file-name cmd-rewind-session-directory))
          (file (expand-file-name (concat name ".sexp") directory)))
 
