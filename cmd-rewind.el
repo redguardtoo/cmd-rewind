@@ -3,7 +3,7 @@
 ;; Copyright (C) 2026 Chen Bin
 
 ;; Author: Chen Bin <chb_sh@hotmail.com>
-;; Package-Version: 1.0.2
+;; Package-Version: 1.1.0
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, tools
 ;; URL: https://github.com/redguardtoo/cmd-rewind
