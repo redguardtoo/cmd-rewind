@@ -6,7 +6,7 @@
 ;; Package-Version: 1.0.2
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, tools
-;; URL: http://github.com/redguardtoo/cmd-rewind
+;; URL: https://github.com/redguardtoo/cmd-rewind
 
 ;; SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -21,7 +21,7 @@
 ;; GNU General Public License for more details.
 
 ;; You should have received a copy of the GNU General Public License
-;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 ;; This file is NOT part of GNU Emacs.
 
