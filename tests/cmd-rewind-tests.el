@@ -182,5 +182,65 @@
     (should (equal (plist-get cmd-rewind-last-session :completing-read-input)
                    "one"))))
 
+(ert-deftest cmd-rewind-test-load-rejects-invalid-session ()
+  (let* ((file (make-temp-file "cmd-rewind-invalid-" nil ".sexp"))
+         (session (list :command 'cmd-rewind-test-command
+                        :completing-read-args
+                        '("Choose: " ("apple" "banana" "cherry") nil nil "one")
+                        :directory default-directory
+                        :prefix nil
+                        :completing-read-input "one"))
+         (cmd-rewind-last-session session))
+    (unwind-protect
+        (progn
+          (with-temp-file file
+            (insert "(1 2 3)\n"))
+          (should-error (cmd-rewind-load-session file) :type 'user-error)
+          (should (eq cmd-rewind-last-session session))
+          (should-not (cmd-rewind-valid-session-p
+                       (list :command 'cmd-rewind-test-command
+                             :completing-read-args
+                             '("Choose: " ("apple" "banana" "cherry"))
+                             :directory default-directory))))
+      (delete-file file))))
+
+(ert-deftest cmd-rewind-test-load-valid-session ()
+  (let* ((session (list :command 'cmd-rewind-test-command
+                        :completing-read-args
+                        '("Choose: " ("apple" "banana" "cherry") nil nil "one")
+                        :directory default-directory
+                        :prefix nil
+                        :completing-read-input "one"))
+         (file (make-temp-file "cmd-rewind-valid-" nil ".sexp"))
+         (cmd-rewind-last-session nil))
+    (unwind-protect
+        (progn
+          (with-temp-file file
+            (insert (prin1-to-string session) "\n"))
+          (should (equal (cmd-rewind-load-session file) session))
+          (should (equal cmd-rewind-last-session session)))
+      (delete-file file))))
+
+(ert-deftest cmd-rewind-test-resume-falls-back-to-current-directory ()
+  (let* ((tmpdir (make-temp-file "cmd-rewind-" t))
+         (missing-directory (expand-file-name "missing" tmpdir))
+         (session (list :command 'cmd-rewind-test-command
+                        :completing-read-args
+                        '("Choose: " ("apple" "banana" "cherry") nil nil "one")
+                        :directory missing-directory
+                        :prefix nil
+                        :completing-read-input "one"))
+         (cmd-rewind-last-session session)
+         (expected-directory default-directory)
+         (seen-directory nil))
+    (unwind-protect
+        (progn
+          (cl-letf (((symbol-function 'call-interactively)
+                     (lambda (&rest _args)
+                       (setq seen-directory default-directory))))
+            (cmd-rewind-resume))
+          (should (equal seen-directory expected-directory)))
+      (delete-directory tmpdir t))))
+
 (ert-run-tests-batch-and-exit)
 ;;; cmd-rewind-tests.el ends here

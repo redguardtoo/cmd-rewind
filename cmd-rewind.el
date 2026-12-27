@@ -323,26 +323,52 @@ ORIG is the original function and ARGS are its arguments."
   (interactive)
   (setq cmd-rewind-last-session nil))
 
+(defun cmd-rewind-valid-session-p (session)
+  "Return non-nil when SESSION is a structurally valid session."
+  (and (proper-list-p session)
+       (zerop (mod (length session) 2))
+       (plist-member session :command)
+       (plist-member session :completing-read-args)
+       (plist-member session :directory)
+       (plist-member session :completing-read-input)
+       (let ((command (plist-get session :command))
+             (args (plist-get session :completing-read-args))
+             (directory (plist-get session :directory))
+             (input (plist-get session :completing-read-input)))
+         (and (symbolp command)
+              command
+              (proper-list-p args)
+              (>= (length args) 2)
+              (stringp (car args))
+              (stringp directory)
+              (stringp input)))))
+
 ;;;###autoload
 (defun cmd-rewind-resume ()
   "Resume the last recorded `completing-read' session."
   (interactive)
-  (let* ((session cmd-rewind-last-session)
-         (command (plist-get session :command))
-         (default-directory (plist-get session :directory)))
+  (let ((session cmd-rewind-last-session))
     (unless session
       (user-error "No saved completing-read session"))
-    (unless (and (symbolp command) (commandp command))
-      (user-error "Saved command is not a named interactive command: %S"
-                  command))
-    (let ((cmd-rewind-replay-session session)
-          (cmd-rewind-completing-read-replaying-p nil)
-          (current-prefix-arg (plist-get session :prefix)))
-      (condition-case err
-          (call-interactively command)
-        (error
-         (message "cmd-rewind-resume failed: %s" (error-message-string err))
-         (signal (car err) (cdr err)))))))
+    (unless (cmd-rewind-valid-session-p session)
+      (user-error "Saved completing-read session is invalid"))
+    (let* ((command (plist-get session :command))
+           (saved-directory (plist-get session :directory))
+           (default-directory
+            (if (file-directory-p saved-directory)
+                saved-directory
+              default-directory)))
+      (unless (and (symbolp command) (commandp command))
+        (user-error "Saved command is not a named interactive command: %S"
+                    command))
+      (let ((cmd-rewind-replay-session session)
+            (cmd-rewind-completing-read-replaying-p nil)
+            (current-prefix-arg (plist-get session :prefix)))
+        (condition-case err
+            (call-interactively command)
+          (error
+           (message "cmd-rewind-resume failed: %s" (error-message-string err))
+           (signal (car err) (cdr err))))))))
 
 ;;;###autoload
 (define-minor-mode cmd-rewind-mode
@@ -488,6 +514,8 @@ Optional FILE specifies the file to load."
               (user-error "Cannot load session: %s"
                           (error-message-string err))))))
       ;; Change the current session only after successful validation.
+      (unless (cmd-rewind-valid-session-p session)
+        (user-error "Invalid cmd-rewind session file: %s" session-file))
       (setq cmd-rewind-last-session session)
       (message "cmd-rewind session loaded: %s"
                (file-name-nondirectory session-file))

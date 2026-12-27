@@ -30,6 +30,8 @@ Insert below code into =~/.emacs.d/init.el=,
 - Run =M-x cmd-rewind-resume= to re-run original command and restore the recorded completion arguments and minibuffer input.
 - Run =M-x cmd-rewind-clear= to clear the recorded completion arguments and minibuffer input.
 - Run =M-x cmd-rewind-save-session= and =M-x cmd-rewind-load-session= to save and load the sessions. 
+- =cmd-rewind-load-session= validates the session before replacing the current one; malformed files are rejected.
+- If the saved directory no longer exists, =cmd-rewind-resume= uses the current =default-directory=.
 
 ** Configuration
 Customize =cmd-rewind-excluded-commands= to exclude commands by name using regular expressions,
