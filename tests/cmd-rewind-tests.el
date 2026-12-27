@@ -51,7 +51,7 @@
              (plist-get cmd-rewind-last-session :completing-read-input)
              "ban"))))
 
-(ert-deftest cmd-rewind-test-record-final-input-on-completion-exit ()
+(ert-deftest cmd-rewind-test-record-input-before-exit-command ()
   (let ((cmd-rewind-last-session nil)
         (cmd-rewind-excluded-commands '("^execute-extended-command$"))
         (cmd-rewind-command-start-directory nil))
@@ -66,7 +66,11 @@
                       'cmd-rewind-test-require-match-command))
           (should (equal
                    (plist-get cmd-rewind-last-session :completing-read-input)
-                   "apple")))
+                   "app"))
+          (should (equal
+                   (nth 1 (plist-get cmd-rewind-last-session
+                                     :completing-read-args))
+                   '("apple" "banana" "cherry"))))
       (cmd-rewind-mode -1))))
 
 (ert-run-tests-batch-and-exit)

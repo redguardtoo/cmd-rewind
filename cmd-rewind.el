@@ -177,6 +177,8 @@
   (when (and (minibufferp)
              (not cmd-rewind-completing-read-replaying-p)
              (cmd-rewind-current-session-p session))
+    ;; Capture before the command runs so the saved input is the state
+    ;; before completion/selection commands (e.g. pressing RET) change it.
     (setq cmd-rewind-last-session
           (plist-put cmd-rewind-last-session
                      :completing-read-input
@@ -189,10 +191,11 @@
 (defun cmd-rewind-capture-input-before-exit-minibuffer (session)
   "Capture minibuffer input on exit and save it into SESSION."
   (when (and (not cmd-rewind-completing-read-replaying-p)
+             (not (plist-get session :completing-read-input-captured-p))
              (cmd-rewind-current-session-p session))
-    ;; Always use the contents visible on exit: the command that exits the
-    ;; minibuffer may have changed the input (e.g.
-    ;; `minibuffer-complete-and-exit').
+    ;; Fallback if `cmd-rewind-capture-input-before-command' did not run.
+    ;; Otherwise keep the pre-exit state so replaying restores the input
+    ;; before the exit command (e.g. completion or selection) changed it.
     (setq session
           (plist-put session
                      :completing-read-input
