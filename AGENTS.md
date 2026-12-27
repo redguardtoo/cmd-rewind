@@ -29,10 +29,11 @@ Read this file before changing the project.
 - `cmd-rewind-resume` must fall back to the current `default-directory` when the saved `:directory` no longer exists.
 - Keep `cmd-rewind-completing-read-replaying-p` guards in `cmd-rewind-around-completing-read`; it marks the saved call as consumed and prevents replaying it again or recording nested/later calls.
 - Anonymous interactive functions are not recorded or replayed.
+- Use `when` or `cond` instead of `if`.
 - Keep changes minimal and update `README.org` when user-visible behavior changes.
 
 ## Testing and workflow
 
 - Run `make test` after code changes. It byte-compiles the package and runs the ERT tests.
 - Add or update tests in `tests/cmd-rewind-tests.el` for every behavior change.
-- After code changes, automatically `git commit` the relevant files and report the commit ID and message.
+- After every code change, automatically `git commit` the relevant files and report the commit ID and message; do not wait to be asked.
