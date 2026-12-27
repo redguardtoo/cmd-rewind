@@ -31,6 +31,11 @@
   (interactive)
   (completing-read "Choose: " '("apple" "banana" "cherry")))
 
+(defun cmd-rewind-test-require-match-command ()
+  "Test command that completes and exits the minibuffer with require-match."
+  (interactive)
+  (completing-read "Choose: " '("apple" "banana" "cherry") nil t))
+
 (ert-deftest cmd-rewind-test-record-initial-input ()
   (let ((cmd-rewind-last-session nil)
         (cmd-rewind-excluded-commands nil)
@@ -45,5 +50,24 @@
     (should (equal
              (plist-get cmd-rewind-last-session :completing-read-input)
              "ban"))))
+
+(ert-deftest cmd-rewind-test-record-final-input-on-completion-exit ()
+  (let ((cmd-rewind-last-session nil)
+        (cmd-rewind-excluded-commands '("^execute-extended-command$"))
+        (cmd-rewind-command-start-directory nil))
+    (unwind-protect
+        (progn
+          (cmd-rewind-mode 1)
+          ;; `minibuffer-complete-and-exit' both completes "app" to "apple"
+          ;; and exits the minibuffer in one command.
+          (execute-kbd-macro
+           (kbd "M-x cmd-rewind-test-require-match-command RET app RET"))
+          (should (eq (plist-get cmd-rewind-last-session :command)
+                      'cmd-rewind-test-require-match-command))
+          (should (equal
+                   (plist-get cmd-rewind-last-session :completing-read-input)
+                   "apple")))
+      (cmd-rewind-mode -1))))
+
 (ert-run-tests-batch-and-exit)
 ;;; cmd-rewind-tests.el ends here
