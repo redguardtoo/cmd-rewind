@@ -260,6 +260,14 @@
               (should-not serialized))))
       (delete-directory tmpdir t))))
 
+(ert-deftest cmd-rewind-test-save-rejects-invalid-session ()
+  (let ((cmd-rewind-last-session
+         (list :command (make-symbol "not-a-command")
+               :completing-read-args '("Choose: " ("apple"))
+               :directory default-directory
+               :completing-read-input "")))
+    (should-error (cmd-rewind-save-session) :type 'user-error)))
+
 (ert-deftest cmd-rewind-test-load-rejects-invalid-session ()
   (let* ((file (make-temp-file "cmd-rewind-invalid-" nil ".sexp"))
          (session (list :command 'cmd-rewind-test-command
@@ -275,11 +283,22 @@
             (insert "(1 2 3)\n"))
           (should-error (cmd-rewind-load-session file) :type 'user-error)
           (should (eq cmd-rewind-last-session session))
+          (with-temp-file file
+            (insert
+             (prin1-to-string
+              (list :command (make-symbol "not-a-command")
+                    :completing-read-args '("Choose: " ("apple"))
+                    :directory default-directory
+                    :completing-read-input ""))
+             "\n"))
+          (should-error (cmd-rewind-load-session file) :type 'user-error)
+          (should (eq cmd-rewind-last-session session))
           (should-not (cmd-rewind-valid-session-p
-                       (list :command 'cmd-rewind-test-command
+                       (list :command (make-symbol "not-a-command")
                              :completing-read-args
                              '("Choose: " ("apple" "banana" "cherry"))
-                             :directory default-directory))))
+                             :directory default-directory
+                             :completing-read-input ""))))
       (delete-file file))))
 
 (ert-deftest cmd-rewind-test-load-valid-session ()

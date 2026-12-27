@@ -25,7 +25,9 @@ Read this file before changing the project.
 - `:completing-read-input` must represent the minibuffer state **before** the command that exits the minibuffer runs (before pressing RET, completing, or selecting a candidate). This is what lets `cmd-rewind-resume` restore the pre-exit state and all candidate choices.
 - `minibuffer-exit-hook` is only a fallback when pre-command capture did not run; do not overwrite an existing pre-command capture.
 - During replay, do not record a new session, but still capture edited input and update the replayed session's `:completing-read-input`.
+- `cmd-rewind-valid-session-p` must reject a `:command` that is not `commandp`.
 - `cmd-rewind-load-session` must validate the full session structure before replacing `cmd-rewind-last-session`; malformed files must leave the current session unchanged.
+- `cmd-rewind-save-session` must validate the current session before prompting for a filename.
 - `cmd-rewind-resume` must fall back to the current `default-directory` when the saved `:directory` no longer exists.
 - Keep `cmd-rewind-completing-read-replaying-p` guards in `cmd-rewind-around-completing-read`; it marks the saved call as consumed and prevents replaying it again or recording nested/later calls.
 - Anonymous interactive functions are not recorded or replayed.
