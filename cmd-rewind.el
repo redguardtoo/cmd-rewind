@@ -291,6 +291,8 @@ ORIG is the original function and ARGS are its arguments."
         (message "Recording session for command: %S" command))
       (setq cmd-rewind-last-session
             (list :command command
+                  ;; Saved completion collections are retained by reference and
+                  ;; may change after recording.
                   :completing-read-args (copy-sequence args)
                   :directory (or cmd-rewind-command-start-directory
                                  default-directory)
