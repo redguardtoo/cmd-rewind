@@ -419,7 +419,7 @@ ORIG is the original function and ARGS are its arguments."
                         (user-error "Cannot serialize session: %s"
                                     (error-message-string err))))))
 
-    ;; make sure directory exsits
+    ;; make sure directory exist
     (make-directory directory t)
 
     (when (file-exists-p file)
